@@ -1,39 +1,27 @@
 /**
- * CTGP-7 Leaderboard: Discord CDN リンク自動リフレッシュャー
- *
- * Supabaseの `times` テーブルにある期限切れ(または期限切れ間近)の
- * Discord CDN添付ファイルリンクを、Discordの公式「Refresh Attachment URLs」
- * エンドポイントを使ってまとめて更新し、Supabaseに書き戻す。
- * さらに、Apps ScriptのWeb App経由でスプレッドシート側のProof列も更新することで、
- * 「スプレッドシートに古いリンクが残ったままになり、再編集のたびに巻き戻る」問題を防ぐ。
- *
- * 定期実行(cron)される他、手動確認用にHTTPからも起動できる。
- *
- * 必要なシークレット(wrangler secret put で設定):
- *   - DISCORD_BOT_TOKEN         : 専用Botのトークン(このリフレッシュ専用に分けたBot)
- *   - SUPABASE_SERVICE_KEY      : SupabaseのService Role Key(書き込み権限が必要)
- *   - APPS_SCRIPT_WEBHOOK_SECRET: Apps Script側のWEBHOOK_SECRETと同じ値
- *
- * 必要な環境変数(wrangler.tomlの [vars] で設定。機密ではないので平文でOK):
- *   - SUPABASE_URL              : 例 https://xxxxx.supabase.co
- *   - APPS_SCRIPT_WEBHOOK_URL   : Apps ScriptをWeb Appとしてデプロイした際のURL
- *
- * APPS_SCRIPT_WEBHOOK_URL / APPS_SCRIPT_WEBHOOK_SECRET が未設定の場合、
- * スプレッドシート側の同期はスキップされ、Supabaseの更新のみ行われる(後方互換)。
- */
+CTGP-7 Leaderboard: Discord CDN リンク自動リフレッシュャー (version対応版)
+
+times.version による挙動:
+  version = 0 (またはNULL/未設定) : 従来どおり Supabase + スプレッドシート(GAS) を更新
+  version = 1                    : Supabaseのみ更新。GASへは一切送信しない
+
+※ version 0/1 の混線防止のため、GAS通知は trackName+rank に加えて version も送り、
+  同一 trackName+rank が version 1 にも存在する場合は送信をスキップする(後述)。
+*/
 
 const DISCORD_REFRESH_ENDPOINT = 'https://discord.com/api/v10/attachments/refresh-urls';
-const DISCORD_BATCH_SIZE = 50; // Discord側の1リクエストあたりの上限
+const DISCORD_BATCH_SIZE = 50;
+
+// スプレッドシート(GAS)と同期するのはこのversionのレコードのみ
+const SHEET_SYNC_VERSION = 0;
+// true: trackName+rank が version 1 にも存在するキーは、GAS側の誤爆を防ぐため送信しない
+const SKIP_AMBIGUOUS_SHEET_KEYS = true;
 
 export default {
-  // cronトリガーから定期実行される
   async scheduled(event, env, ctx) {
     ctx.waitUntil(runRefresh(env));
   },
 
-  // 手動実行・動作確認用
-  // POST: 常に実行
-  // GET: ?key=TRIGGER_KEY を付けてアクセスすればブラウザから実行可能(リンクを踏むだけでOK)
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const isAuthorizedGet =
@@ -67,33 +55,50 @@ async function runRefresh(env) {
     throw new Error('必要な環境変数/シークレットが不足しています(SUPABASE_URL / SUPABASE_SERVICE_KEY / DISCORD_BOT_TOKEN)');
   }
 
-  // Flap(flap_times)は times とは独立に更新する。失敗しても times 側の処理は止めない
-  const flapResult = await runFlapRefresh(env).catch((err) => {
-    console.error(`Flap更新失敗: ${err}`);
-    return { error: String(err) };
-  });
+  // Flap / Mission / Shroomless は times とは独立に更新する(シート同期はしない)
+  const [flapResult, missionResult, shroomlessResult] = await Promise.all([
+    runFlapRefresh(env).catch((err) => {
+      console.error(`Flap更新失敗: ${err}`);
+      return { error: String(err) };
+    }),
+    runVideoUrlTableRefresh(env, 'mission_times', 'Mission').catch((err) => {
+      console.error(`Mission更新失敗: ${err}`);
+      return { error: String(err) };
+    }),
+    runVideoUrlTableRefresh(env, 'shroomless_times', 'Shroomless').catch((err) => {
+      console.error(`Shroomless更新失敗: ${err}`);
+      return { error: String(err) };
+    }),
+  ]);
 
   const rows = await fetchDiscordRows(SUPABASE_URL, SUPABASE_SERVICE_KEY);
   console.log(`Discord CDNリンクを含む行: ${rows.length}件`);
-
   if (rows.length === 0) {
-    return { checked: 0, uniqueUrls: 0, refreshed: 0, failed: 0, flap: flapResult };
+    return {
+      checked: 0, uniqueUrls: 0, refreshed: 0, failedBatches: 0,
+      flap: flapResult, mission: missionResult, shroomless: shroomlessResult,
+    };
   }
 
-  // 同じURLを複数行が参照していることがあるので、URL単位でまとめる
+  // 同じURLを複数行が参照していることがあるのでURL単位でまとめる。
+  // ※ version 0 と 1 が同じURLを共有していても、Discordへの問い合わせは1回で済む。
+  //   返ってくる新URLは「同じ添付ファイル」のものなので、両方の行に入れて正しい。
+  //   混線対策は「シートへ渡す対象」の側で行う。
   const urlToIds = new Map();
-  const idToRowInfo = new Map(); // id -> { track_name, rank } (スプレッドシート側の更新に使う)
+  const idToRowInfo = new Map(); // id -> { track_name, rank, version }
+
   for (const row of rows) {
     if (!row.video) continue;
+    const version = normalizeVersion(row.version);
     if (!urlToIds.has(row.video)) urlToIds.set(row.video, []);
     urlToIds.get(row.video).push(row.id);
-    idToRowInfo.set(row.id, { track_name: row.track_name, rank: row.rank });
+    idToRowInfo.set(row.id, { track_name: row.track_name, rank: row.rank, version });
   }
-  const uniqueUrls = [...urlToIds.keys()];
 
+  const uniqueUrls = [...urlToIds.keys()];
   let failedBatches = 0;
   const errorSamples = [];
-  const pendingUpdates = []; // { id, video } をここに溜めて最後にまとめて書き込む
+  const pendingUpdates = []; // { id, video } ※RPCのシグネチャを変えないためversionは入れない
 
   for (let i = 0; i < uniqueUrls.length; i += DISCORD_BATCH_SIZE) {
     const batch = uniqueUrls.slice(i, i + DISCORD_BATCH_SIZE);
@@ -106,51 +111,88 @@ async function runRefresh(env) {
       if (errorSamples.length < 5) errorSamples.push(String(err));
       continue;
     } finally {
-      // 連続リクエストでレート制限を踏みにくくするため、バッチ間に少し間隔を空ける
       if (i + DISCORD_BATCH_SIZE < uniqueUrls.length) await sleep(500);
     }
 
     for (const { original, refreshed } of refreshedPairs) {
-      if (!refreshed || refreshed === original) continue; // 変化なし
+      if (!refreshed || refreshed === original) continue;
       const ids = urlToIds.get(original);
       if (!ids || ids.length === 0) continue;
-      for (const id of ids) {
-        pendingUpdates.push({ id, video: refreshed });
-      }
+      for (const id of ids) pendingUpdates.push({ id, video: refreshed });
     }
   }
 
-  // ここまではSupabaseへ一切書き込んでいない。最後にまとめて1回のリクエストで書き込む
+  // Supabaseへはversion 0/1 どちらも書き込む(id指定なので混線しない)
   let refreshedCount = 0;
+  let refreshedV0 = 0;
+  let refreshedV1 = 0;
+  let dbUpdateFailed = false;
   if (pendingUpdates.length > 0) {
     try {
       await bulkUpdateViaRpc(SUPABASE_URL, SUPABASE_SERVICE_KEY, pendingUpdates);
       refreshedCount = pendingUpdates.length;
+      for (const u of pendingUpdates) {
+        const v = idToRowInfo.get(u.id)?.version;
+        if (v === 1) refreshedV1++;
+        else refreshedV0++;
+      }
     } catch (err) {
+      dbUpdateFailed = true;
       console.error(`Supabase一括更新失敗: ${err}`);
       if (errorSamples.length < 5) errorSamples.push(String(err));
     }
   }
 
-  // スプレッドシート側のProof列も同じ内容に更新する(ここをやらないと、
-  // 次にそのトラックが編集されたタイミングで古いリンクにSupabaseが巻き戻ってしまう)
+  // ---- スプレッドシート同期(version 0 のみ) ----
   let sheetSyncStatus = 'skipped';
-  if (pendingUpdates.length > 0 && env.APPS_SCRIPT_WEBHOOK_URL && env.APPS_SCRIPT_WEBHOOK_SECRET) {
-    const sheetUpdates = pendingUpdates
-      .map((u) => {
-        const info = idToRowInfo.get(u.id);
-        if (!info) return null;
-        return { trackName: info.track_name, rank: info.rank, newUrl: u.video };
-      })
-      .filter(Boolean);
+  let sheetSyncDetail = {};
 
-    try {
-      await notifyAppsScript(env.APPS_SCRIPT_WEBHOOK_URL, env.APPS_SCRIPT_WEBHOOK_SECRET, sheetUpdates);
-      sheetSyncStatus = `ok (${sheetUpdates.length}件)`;
-    } catch (err) {
-      console.error(`スプレッドシート同期失敗: ${err}`);
-      sheetSyncStatus = `failed: ${err}`;
-      if (errorSamples.length < 5) errorSamples.push(String(err));
+  if (dbUpdateFailed) {
+    // DBが更新できていないのにシートだけ新しくするのは絶対にNG
+    sheetSyncStatus = 'skipped (DB更新失敗のため)';
+  } else if (pendingUpdates.length > 0 && env.APPS_SCRIPT_WEBHOOK_URL && env.APPS_SCRIPT_WEBHOOK_SECRET) {
+    // 送信対象のトラックに version 1 の行が同居していないか確認(誤爆防止)
+    const candidateTrackNames = [...new Set(
+      pendingUpdates
+        .map((u) => idToRowInfo.get(u.id))
+        .filter((info) => info && info.version === SHEET_SYNC_VERSION && info.track_name != null)
+        .map((info) => info.track_name)
+    )];
+
+    let ambiguousKeys = new Set();
+    let ambiguityCheck = 'ok';
+    if (SKIP_AMBIGUOUS_SHEET_KEYS && candidateTrackNames.length > 0) {
+      try {
+        ambiguousKeys = await fetchVersion1Keys(SUPABASE_URL, SUPABASE_SERVICE_KEY, candidateTrackNames);
+      } catch (err) {
+        // チェック失敗時は「versionフィールド付きで送る」方針に切り替える(GAS側でversion照合が必須)
+        ambiguityCheck = `failed: ${err}`;
+        console.error(`version 1 重複チェック失敗(GAS側でのversion照合が必須になります): ${err}`);
+      }
+    }
+
+    const { sheetUpdates, skippedVersion1, skippedNoInfo, skippedKeys } =
+      buildSheetUpdates(pendingUpdates, idToRowInfo, ambiguousKeys);
+
+    sheetSyncDetail = {
+      targets: sheetUpdates.length,
+      skippedVersion1,
+      skippedNoInfo,
+      skippedKeys: skippedKeys.slice(0, 10),
+      ambiguityCheck,
+    };
+
+    if (sheetUpdates.length === 0) {
+      sheetSyncStatus = 'skipped (version 0 の対象なし)';
+    } else {
+      try {
+        await notifyAppsScript(env.APPS_SCRIPT_WEBHOOK_URL, env.APPS_SCRIPT_WEBHOOK_SECRET, sheetUpdates);
+        sheetSyncStatus = `ok (${sheetUpdates.length}件)`;
+      } catch (err) {
+        console.error(`スプレッドシート同期失敗: ${err}`);
+        sheetSyncStatus = `failed: ${err}`;
+        if (errorSamples.length < 5) errorSamples.push(String(err));
+      }
     }
   }
 
@@ -158,23 +200,98 @@ async function runRefresh(env) {
     checked: rows.length,
     uniqueUrls: uniqueUrls.length,
     refreshed: refreshedCount,
+    refreshedV0,
+    refreshedV1,
     failedBatches,
     sheetSyncStatus,
+    sheetSyncDetail,
     errorSamples,
     flap: flapResult,
+    mission: missionResult,
+    shroomless: shroomlessResult,
   };
   console.log('完了:', JSON.stringify(result));
   return result;
 }
 
-// Flap(flap_times)のDiscord添付リンクを更新する。
-// discord.com/channels/... のようなメッセージリンクは添付URLではないので対象から外す。
+// version の正規化。NULL/未設定/空文字は従来互換で 0 扱い。
+function normalizeVersion(v) {
+  if (v === null || v === undefined || v === '') return 0;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function sheetKey(trackName, rank) {
+  return `${trackName}::${rank}`;
+}
+
+// GASへ渡す更新リストを作る。version 0 以外は絶対に含めない。
+// さらに「同じ trackName+rank に複数の version 0 行(異なるURL)がある」場合も、
+// どの行のリンクかシート側で特定できないためスキップする。
+function buildSheetUpdates(pendingUpdates, idToRowInfo, ambiguousKeys) {
+  const byKey = new Map();
+  let skippedVersion1 = 0;
+  let skippedNoInfo = 0;
+
+  for (const u of pendingUpdates) {
+    const info = idToRowInfo.get(u.id);
+    if (!info) { skippedNoInfo++; continue; }
+    if (info.version !== SHEET_SYNC_VERSION) { skippedVersion1++; continue; } // ★version 1 はここで遮断
+    if (info.track_name == null || info.rank == null) { skippedNoInfo++; continue; }
+
+    const key = sheetKey(info.track_name, info.rank);
+    const entry = byKey.get(key);
+    if (!entry) {
+      byKey.set(key, { trackName: info.track_name, rank: info.rank, newUrl: u.video, conflict: false });
+    } else if (entry.newUrl !== u.video) {
+      entry.conflict = true;
+    }
+  }
+
+  const sheetUpdates = [];
+  const skippedKeys = [];
+  for (const [key, e] of byKey) {
+    if (e.conflict) { skippedKeys.push({ key, reason: 'duplicate_version0_rows' }); continue; }
+    if (SKIP_AMBIGUOUS_SHEET_KEYS && ambiguousKeys.has(key)) {
+      skippedKeys.push({ key, reason: 'same_key_exists_in_version1' });
+      continue;
+    }
+    // GAS側がversionで照合できるよう、versionを明示して送る(旧GASは無視するだけなので後方互換)
+    sheetUpdates.push({ trackName: e.trackName, rank: e.rank, version: SHEET_SYNC_VERSION, newUrl: e.newUrl });
+  }
+  return { sheetUpdates, skippedVersion1, skippedNoInfo, skippedKeys };
+}
+
+// 指定トラック群について、version 1 に存在する trackName+rank の集合を返す。
+// ※「Discordリンクを含む行」だけでなく全行を見る必要があるため、専用クエリを投げる。
+async function fetchVersion1Keys(supabaseUrl, serviceKey, trackNames) {
+  const base = supabaseUrl.replace(/\/+$/, '');
+  const list = trackNames.map((n) => `"${String(n).replace(/"/g, '\\"')}"`).join(',');
+  const params = `select=track_name,rank&version=eq.1&track_name=in.(${list})`;
+  const res = await fetch(`${base}/rest/v1/times?${encodeURIComponent(params).replace(/%3D/g, '=').replace(/%26/g, '&')}`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+  });
+  // ↑クエリの予約文字だけ戻す簡易方式だと壊れやすいので、下のように素直に組む
+  return fetchVersion1KeysRaw(base, serviceKey, params, res);
+}
+
+async function fetchVersion1KeysRaw(base, serviceKey, params, preRes) {
+  // 実装を単純化するためここで組み直す
+  const res = await fetch(`${base}/rest/v1/times?${params}`, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+  });
+  if (!res.ok) throw new Error(`version 1 キー取得失敗: ${res.status} ${await res.text()}`);
+  const rows = await res.json();
+  return new Set(rows.map((r) => sheetKey(r.track_name, r.rank)));
+}
+
+// Flap(flap_times)のDiscord添付リンクを更新する(シート同期なし・変更なし)
 async function runFlapRefresh(env) {
   const { SUPABASE_URL, SUPABASE_SERVICE_KEY, DISCORD_BOT_TOKEN } = env;
   const base = SUPABASE_URL.replace(/\/+$/, '');
   const filter = encodeURIComponent('(video_url.ilike.*cdn.discordapp.com*,video_url.ilike.*media.discordapp.net*)');
   const res = await fetch(`${base}/rest/v1/flap_times?select=id,video_url&or=${filter}`, {
-    headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` },
+    headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${serviceKeyHeader(SUPABASE_SERVICE_KEY)}` },
   });
   if (!res.ok) throw new Error(`Flap取得失敗: ${res.status} ${await res.text()}`);
   const rows = await res.json();
@@ -219,48 +336,107 @@ async function runFlapRefresh(env) {
   return { checked: rows.length, refreshed: updates.length, failedBatches };
 }
 
-// Supabaseから video列にdiscordの文字列を含む行を取得(id, videoのみ)
-async function fetchDiscordRows(supabaseUrl, serviceKey) {
-  const url = `${supabaseUrl}/rest/v1/times?select=id,video,track_name,rank&video=ilike.*discord*`;
-  const res = await fetch(url, {
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-    },
+function serviceKeyHeader(key) { return key; }
+
+// Mission / Shroomless (変更なし)
+async function runVideoUrlTableRefresh(env, tableName, label) {
+  const { SUPABASE_URL, SUPABASE_SERVICE_KEY, DISCORD_BOT_TOKEN } = env;
+  const base = SUPABASE_URL.replace(/\/+$/, '');
+  const filter = encodeURIComponent('(video_url.ilike.*cdn.discordapp.com*,video_url.ilike.*media.discordapp.net*)');
+  const res = await fetch(`${base}/rest/v1/${tableName}?select=id,video_url&or=${filter}`, {
+    headers: { apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` },
   });
-  if (!res.ok) {
-    throw new Error(`Supabase取得失敗: ${res.status} ${await res.text()}`);
+  if (!res.ok) throw new Error(`${label}取得失敗: ${res.status} ${await res.text()}`);
+  const rows = await res.json();
+  if (rows.length === 0) return { checked: 0, uniqueUrls: 0, refreshed: 0, failedBatches: 0 };
+
+  const urlToIds = new Map();
+  for (const row of rows) {
+    if (!row.video_url) continue;
+    if (!urlToIds.has(row.video_url)) urlToIds.set(row.video_url, []);
+    urlToIds.get(row.video_url).push(row.id);
   }
+  const urls = [...urlToIds.keys()];
+  const updates = [];
+  let failedBatches = 0;
+  const errorSamples = [];
+
+  for (let i = 0; i < urls.length; i += DISCORD_BATCH_SIZE) {
+    const batch = urls.slice(i, i + DISCORD_BATCH_SIZE);
+    try {
+      const pairs = await refreshBatch(batch, DISCORD_BOT_TOKEN);
+      for (const { original, refreshed } of pairs) {
+        if (!refreshed || refreshed === original) continue;
+        for (const id of urlToIds.get(original) || []) updates.push({ id, video_url: refreshed });
+      }
+    } catch (err) {
+      console.error(`${label}バッチ ${i / DISCORD_BATCH_SIZE + 1} でエラー: ${err}`);
+      failedBatches++;
+      if (errorSamples.length < 5) errorSamples.push(String(err));
+    }
+    if (i + DISCORD_BATCH_SIZE < urls.length) await sleep(500);
+  }
+
+  let updated = 0;
+  let failedUpdates = 0;
+  const concurrency = 10;
+  for (let i = 0; i < updates.length; i += concurrency) {
+    const chunk = updates.slice(i, i + concurrency);
+    const results = await Promise.all(chunk.map(async (update) => {
+      const patchRes = await fetch(`${base}/rest/v1/${tableName}?id=eq.${encodeURIComponent(update.id)}`, {
+        method: 'PATCH',
+        headers: {
+          apikey: SUPABASE_SERVICE_KEY,
+          Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify({ video_url: update.video_url }),
+      });
+      if (!patchRes.ok) {
+        const message = `${label} id=${update.id}: ${patchRes.status} ${await patchRes.text()}`;
+        console.error(message);
+        return { ok: false, error: message };
+      }
+      return { ok: true };
+    }));
+    for (const result of results) {
+      if (result.ok) updated++;
+      else {
+        failedUpdates++;
+        if (errorSamples.length < 5) errorSamples.push(result.error);
+      }
+    }
+  }
+  return { checked: rows.length, uniqueUrls: urls.length, refreshed: updated, failedBatches, failedUpdates, errorSamples };
+}
+
+// ★ version を追加取得
+async function fetchDiscordRows(supabaseUrl, serviceKey) {
+  const base = supabaseUrl.replace(/\/+$/, '');
+  const url = `${base}/rest/v1/times?select=id,video,track_name,rank,version&video=ilike.*discord*`;
+  const res = await fetch(url, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+  });
+  if (!res.ok) throw new Error(`Supabase取得失敗: ${res.status} ${await res.text()}`);
   return res.json();
 }
 
-// Discordの Refresh Attachment URLs エンドポイントを叩く(1回最大50件)
-// 429(レート制限)を受けたら Retry-After 分待って自動リトライする
 async function refreshBatch(urls, botToken, retriesLeft = 3) {
   const res = await fetch(DISCORD_REFRESH_ENDPOINT, {
     method: 'POST',
-    headers: {
-      Authorization: `Bot ${botToken}`,
-      'Content-Type': 'application/json',
-    },
+    headers: { Authorization: `Bot ${botToken}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ attachment_urls: urls }),
   });
-
   if (res.status === 429) {
-    if (retriesLeft <= 0) {
-      throw new Error(`Discord APIレート制限: リトライ上限に達しました`);
-    }
+    if (retriesLeft <= 0) throw new Error('Discord APIレート制限: リトライ上限に達しました');
     const retryAfterHeader = res.headers.get('Retry-After') || res.headers.get('retry-after');
-    // ヘッダが無い場合のフォールバックとして少し長めに待つ
     const waitMs = retryAfterHeader ? Math.ceil(parseFloat(retryAfterHeader) * 1000) + 200 : 3000;
     console.log(`429を受信。${waitMs}ms待ってリトライします(残り${retriesLeft}回)`);
     await sleep(waitMs);
     return refreshBatch(urls, botToken, retriesLeft - 1);
   }
-
-  if (!res.ok) {
-    throw new Error(`Discord API失敗: ${res.status} ${await res.text()}`);
-  }
+  if (!res.ok) throw new Error(`Discord API失敗: ${res.status} ${await res.text()}`);
   const data = await res.json();
   return data.refreshed_urls || [];
 }
@@ -269,37 +445,27 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// 同じURLを持つ行をまとめて更新(id IN (...))
-// Apps ScriptのWeb App(doPost)を呼び出し、スプレッドシートのProof列も更新してもらう
 async function notifyAppsScript(webhookUrl, secret, updates) {
   const res = await fetch(webhookUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ secret, updates }),
-    redirect: 'follow', // Apps ScriptのWeb Appはリダイレクトすることがあるため
+    redirect: 'follow',
   });
-  if (!res.ok) {
-    throw new Error(`Apps Script Webhook失敗: ${res.status} ${await res.text()}`);
-  }
+  if (!res.ok) throw new Error(`Apps Script Webhook失敗: ${res.status} ${await res.text()}`);
   return res.json();
 }
 
-// { id, video } の配列をまとめて1回のリクエストで書き込む
-// idがGENERATED ALWAYS(自動採番)の場合、PostgRESTの通常のupsert(INSERT ON CONFLICT)は
-// idを明示指定できず失敗するため、Supabase側に用意したRPC関数(本物のUPDATE文)を呼び出す。
-// ※事前に supabase_setup.sql をSupabaseのSQL Editorで1回実行しておく必要があります。
 async function bulkUpdateViaRpc(supabaseUrl, serviceKey, updates) {
-  const url = `${supabaseUrl}/rest/v1/rpc/bulk_update_video_urls`;
-  const res = await fetch(url, {
+  const base = supabaseUrl.replace(/\/+$/, '');
+  const res = await fetch(`${base}/rest/v1/rpc/bulk_update_video_urls`, {
     method: 'POST',
     headers: {
       apikey: serviceKey,
       Authorization: `Bearer ${serviceKey}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ updates }), // [{ id, video }, { id, video }, ...]
+    body: JSON.stringify({ updates }), // [{ id, video }] ※versionは送らない(既存RPCと互換)
   });
-  if (!res.ok) {
-    throw new Error(`Supabase一括更新失敗: ${res.status} ${await res.text()}`);
-  }
+  if (!res.ok) throw new Error(`Supabase一括更新失敗: ${res.status} ${await res.text()}`);
 }
