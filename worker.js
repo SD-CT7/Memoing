@@ -17,6 +17,14 @@ const SHEET_SYNC_VERSION = 0;
 // true: trackName+rank が version 1 にも存在するキーは、GAS側の誤爆を防ぐため送信しない
 const SKIP_AMBIGUOUS_SHEET_KEYS = true;
 
+// 記録は手動管理で、リンク更新だけ行うコース(GAS/シートへは通知しない)。DBの track_name を小文字で。
+const SHEET_SKIP_TRACKS = new Set([
+  'snes_mario_circuit_1',
+  'archipelago_avenue',
+  'ds_mario_circuit',
+  'melody_sanctum',
+]);
+
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(runRefresh(env));
@@ -171,13 +179,14 @@ async function runRefresh(env) {
       }
     }
 
-    const { sheetUpdates, skippedVersion1, skippedNoInfo, skippedKeys } =
+    const { sheetUpdates, skippedVersion1, skippedNoInfo, skippedManualTracks, skippedKeys } =
       buildSheetUpdates(pendingUpdates, idToRowInfo, ambiguousKeys);
 
     sheetSyncDetail = {
       targets: sheetUpdates.length,
       skippedVersion1,
       skippedNoInfo,
+      skippedManualTracks,          // 手動管理コースのスキップ数
       skippedKeys: skippedKeys.slice(0, 10),
       ambiguityCheck,
     };
@@ -232,12 +241,15 @@ function buildSheetUpdates(pendingUpdates, idToRowInfo, ambiguousKeys) {
   const byKey = new Map();
   let skippedVersion1 = 0;
   let skippedNoInfo = 0;
+  let skippedManualTracks = 0;
 
   for (const u of pendingUpdates) {
     const info = idToRowInfo.get(u.id);
     if (!info) { skippedNoInfo++; continue; }
-    if (info.version !== SHEET_SYNC_VERSION) { skippedVersion1++; continue; } // ★version 1 はここで遮断
+    if (info.version !== SHEET_SYNC_VERSION) { skippedVersion1++; continue; }
     if (info.track_name == null || info.rank == null) { skippedNoInfo++; continue; }
+    // 手動管理コースはシートに送らない(DBのリンク更新は済んでいる)
+    if (SHEET_SKIP_TRACKS.has(String(info.track_name).toLowerCase())) { skippedManualTracks++; continue; }
 
     const key = sheetKey(info.track_name, info.rank);
     const entry = byKey.get(key);
@@ -256,10 +268,9 @@ function buildSheetUpdates(pendingUpdates, idToRowInfo, ambiguousKeys) {
       skippedKeys.push({ key, reason: 'same_key_exists_in_version1' });
       continue;
     }
-    // GAS側がversionで照合できるよう、versionを明示して送る(旧GASは無視するだけなので後方互換)
     sheetUpdates.push({ trackName: e.trackName, rank: e.rank, version: SHEET_SYNC_VERSION, newUrl: e.newUrl });
   }
-  return { sheetUpdates, skippedVersion1, skippedNoInfo, skippedKeys };
+  return { sheetUpdates, skippedVersion1, skippedNoInfo, skippedManualTracks, skippedKeys };
 }
 
 // 指定トラック群について、version 1 に存在する trackName+rank の集合を返す。
