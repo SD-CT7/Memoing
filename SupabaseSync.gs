@@ -25,8 +25,9 @@ function syncRecordToSupabase(player, trackAbbr, time, proof, country) {
   // 🗑️ まず同プレイヤーの同コース・同カテゴリの既存レコードを削除（上書き方式）
   //    正規の綴りと、渡された綴り(旧データが別綴りで残っている場合)の両方を消す
   const namesToDelete = canonicalName === player ? [canonicalName] : [canonicalName, player];
+  let deleteFailed = false;
   namesToDelete.forEach(function (nm) {
-    UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/times'
+    const delRes = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/times'
       + '?track_name=eq.' + encodeURIComponent(trackName)
       + '&category=eq.General'
       + '&version=eq.0'                       // 過去バージョンを消さない
@@ -37,7 +38,13 @@ function syncRecordToSupabase(player, trackAbbr, time, proof, country) {
       },
       muteHttpExceptions: true
     });
+    if (delRes.getResponseCode() >= 300) {
+      // 削除に失敗したままINSERTすると同じ選手の行が重複するので、ここで止める
+      console.error('Supabase delete failed: HTTP ' + delRes.getResponseCode() + ' ' + delRes.getContentText());
+      deleteFailed = true;
+    }
   });
+  if (deleteFailed) return false;
 
   // ✍️ 新しいレコードをINSERT
   // rankは暫定で0を入れ、Supabase_Formatted.gs の syncAll() で整合させてもらう想定
@@ -48,12 +55,12 @@ function syncRecordToSupabase(player, trackAbbr, time, proof, country) {
     player:      canonicalName,
     time:        time,
     video:       proof || '',
-    channel:     (playerRow && playerRow.channel_url) || '',
-    country:     country || (playerRow && playerRow.country) || '',
+    // channel / country は times テーブルに存在しない列(players テーブルで管理)。
+    // 送ると PostgREST が 400 で拒否するので入れないこと。引数 country は互換のため残している。
     player_id:   playerRow ? playerRow.id : null,
   };
 
-  UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/times', {
+  const insRes = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/times', {
     method: 'POST',
     headers: {
       ...supabaseAuthHeaders_(),   // service_role(Script Properties)
@@ -63,6 +70,13 @@ function syncRecordToSupabase(player, trackAbbr, time, proof, country) {
     payload: JSON.stringify(row),
     muteHttpExceptions: true
   });
+  if (insRes.getResponseCode() >= 300) {
+    // 直前に既存行を消しているので、失敗は必ずログに残す(呼び出し側は戻り値 false で検知できる)
+    console.error('Supabase insert failed for ' + canonicalName + ' @ ' + trackName
+      + ': HTTP ' + insRes.getResponseCode() + ' ' + insRes.getContentText());
+    return false;
+  }
+  return true;
 }
 
 // Flap記録を flap_times に反映する。同一(コース, 選手)は最速のみ保持し、遅い/同タイムなら何もしない。
