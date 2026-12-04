@@ -1,4 +1,222 @@
+<!DOCTYPE html><html lang="ja"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><style rel="stylesheet" type="text/css">@charset "utf-8";
 
+:root { --bg: #f4f6f5; --surface: #ffffff; --surface2: #eef2f0; --ink: #1c2a30; --ink2: #4c5d64; --ink3: #7d8f96; --line: #d9e1de; --teal: #0d5c55; --teal-soft: #e2efec; --amber: #9a6206; --amber-bg: #fdf0d5; --red: #b3372c; --red-bg: #fbe7e3; --gold: #8a6d1f; --shadow: 0 1px 2px rgba(20,40,45,.06),0 8px 24px -18px rgba(20,40,45,.35); }
+
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #10181b; --surface: #182227; --surface2: #1f2c32; --ink: #e8efec; --ink2: #b3c2c6; --ink3: #84969c; --line: #2c3d43; --teal: #5fc4b6; --teal-soft: #173330; --amber: #f0b95a; --amber-bg: #3a2c10; --red: #ff9a8a; --red-bg: #3d1f1a; --gold: #d9b95c; --shadow: 0 1px 2px rgba(0,0,0,.4),0 8px 24px -18px rgba(0,0,0,.8); }
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body { margin: 0px; background: var(--bg); color: var(--ink); font-family: "Zen Kaku Gothic New", system-ui, -apple-system, "Hiragino Kaku Gothic ProN", sans-serif; -webkit-font-smoothing: antialiased; line-height: 1.55; }
+
+button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+
+.wrap { max-width: 920px; margin: 0px auto; padding: 0px 16px 64px; }
+
+.hero { position: relative; margin: 0px -16px; overflow: hidden; border-bottom: 1px solid var(--line); }
+
+.hero img { display: block; width: 100%; height: 300px; object-fit: cover; object-position: center 62%; }
+
+.hero .veil { position: absolute; inset: 0px; background: linear-gradient(rgba(8, 24, 28, 0.18) 0%, rgba(8, 24, 28, 0.06) 40%, rgba(8, 24, 28, 0.78) 100%); }
+
+.hero-inner { position: absolute; inset: auto 0px 0px; padding: 20px 20px 18px; color: rgb(255, 255, 255); }
+
+.hero h1 { font-family: "Shippori Mincho", serif; font-weight: 800; font-size: clamp(26px, 5.4vw, 38px); letter-spacing: 0.04em; margin: 0px 0px 4px; text-shadow: rgba(0, 0, 0, 0.45) 0px 2px 14px; }
+
+.hero .sub { font-size: 13px; opacity: 0.92; margin: 0px; }
+
+.hero .next { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; background: rgba(10, 26, 30, 0.55); backdrop-filter: blur(6px); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 10px; padding: 10px 14px; }
+
+.hero .next .lbl { font-size: 11px; letter-spacing: 0.14em; font-weight: 700; opacity: 0.85; }
+
+.hero .next .hotel { font-weight: 900; font-size: 16px; }
+
+.hero .next .when { font-size: 13px; opacity: 0.95; }
+
+.hero .next .count { margin-left: auto; font-family: "Shippori Mincho", serif; font-size: 22px; font-weight: 800; }
+
+.hero .next .count small { font-size: 11px; font-family: "Zen Kaku Gothic New", sans-serif; font-weight: 700; opacity: 0.85; margin-left: 2px; }
+
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 18px 0px 4px; }
+
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); }
+
+.stat .n { font-family: "Shippori Mincho", serif; font-size: 24px; font-weight: 800; line-height: 1.1; }
+
+.stat .n small { font-size: 12px; font-family: "Zen Kaku Gothic New", sans-serif; font-weight: 700; color: var(--ink2); }
+
+.stat .t { font-size: 11.5px; color: var(--ink2); margin-top: 2px; }
+
+.stat-pts { display: flex; flex-direction: column; justify-content: center; }
+
+.pts-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+
+.pts-row + .pts-row { border-top: 1px dashed var(--line); margin-top: 6px; padding-top: 6px; }
+
+.pts-row .brand { font-size: 12px; font-weight: 900; letter-spacing: 0.03em; color: var(--ink2); white-space: nowrap; }
+
+.pts-row .n { font-size: 22px; white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .pts-row .n { font-size: 20px; }
+}
+
+.alerts { margin-top: 14px; background: var(--surface); border-left: 5px solid var(--amber); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
+
+.alerts h2 { font-size: 13px; letter-spacing: 0.1em; margin: 0px 0px 8px; color: var(--amber); font-weight: 900; }
+
+.alerts ul { margin: 0px; padding: 0px; list-style: none; }
+
+.alerts li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; padding: 7px 0px; border-top: 1px dashed var(--line); font-size: 13.5px; }
+
+.alerts li:first-of-type { border-top-width: medium; border-top-style: none; border-top-color: currentcolor; }
+
+.alerts .d { font-family: "IBM Plex Mono", monospace; font-weight: 600; white-space: nowrap; }
+
+.alerts .left { margin-left: auto; font-weight: 900; color: var(--amber); white-space: nowrap; }
+
+.alerts .left.hot { color: var(--red); }
+
+.controls { background: var(--bg); padding: 14px 0px 10px; margin-top: 8px; }
+
+.search { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 0px 12px; }
+
+.search svg { flex: 0 0 auto; color: var(--ink3); }
+
+.search input { flex: 1 1 0%; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; background: none; color: var(--ink); font-family: inherit; font-size: 15px; padding: 10px 0px; outline: none; min-height: 44px; }
+
+.search input::placeholder { color: var(--ink3); }
+
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+.chip { border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; padding: 8px 14px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; min-height: 38px; }
+
+.chip[aria-pressed="true"] { background: var(--teal); border-color: var(--teal); color: rgb(255, 255, 255); }
+
+@media (prefers-color-scheme: dark) {
+  .chip[aria-pressed="true"] { color: rgb(11, 32, 29); }
+}
+
+.noresult { display: none; text-align: center; color: var(--ink2); padding: 34px 10px; font-size: 14px; }
+
+section.trip { margin-top: 34px; }
+
+.trip-head { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
+
+.trip-head img { width: 104px; height: 72px; object-fit: cover; border-radius: 10px; flex: 0 0 auto; border: 1px solid var(--line); }
+
+.trip-head h2 { font-family: "Shippori Mincho", serif; font-size: 21px; font-weight: 800; margin: 0px; letter-spacing: 0.02em; }
+
+.trip-head .range { font-size: 12.5px; color: var(--ink2); margin-top: 2px; }
+
+.trip-head .cnt { margin-left: auto; flex: 0 0 auto; font-size: 12px; color: var(--ink2); background: var(--surface2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-weight: 700; }
+
+@media (max-width: 520px) {
+  .trip-head img { width: 76px; height: 58px; }
+  .trip-head h2 { font-size: 18px; }
+}
+
+.cards { display: flex; flex-direction: column; gap: 10px; }
+
+.card { display: flex; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow); }
+
+.card.parallel { border-color: var(--amber); background: linear-gradient(0deg,var(--amber-bg),var(--amber-bg)) ,var(--surface); background-blend-mode: normal; }
+
+.card.unconf { border-style: dashed; }
+
+.datebox { flex: 0 0 auto; width: 64px; text-align: center; border-right: 1px solid var(--line); padding-right: 12px; display: flex; flex-direction: column; justify-content: flex-start; gap: 0px; }
+
+.datebox .mo { font-size: 11px; font-weight: 900; letter-spacing: 0.12em; color: var(--teal); }
+
+.datebox .dy { font-family: "Shippori Mincho", serif; font-size: 30px; font-weight: 800; line-height: 1.05; }
+
+.datebox .wd { font-size: 12px; color: var(--ink2); font-weight: 700; }
+
+.datebox .arr { color: var(--ink3); font-size: 11px; margin: 3px 0px; }
+
+.datebox .dy2 { font-family: "Shippori Mincho", serif; font-size: 18px; font-weight: 800; line-height: 1.1; white-space: nowrap; }
+
+.datebox .nights { margin-top: 6px; font-size: 11px; font-weight: 900; color: var(--ink2); background: var(--surface2); border-radius: 6px; padding: 2px 0px; }
+
+.main { flex: 1 1 0%; min-width: 0px; }
+
+.main h3 { margin: 0px; font-size: 16.5px; font-weight: 900; line-height: 1.35; }
+
+.main h3 .city { font-size: 12px; color: var(--ink2); font-weight: 700; margin-left: 6px; white-space: nowrap; }
+
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 7px 0px 0px; }
+
+.tag { font-size: 11px; font-weight: 900; border-radius: 6px; padding: 3px 8px; letter-spacing: 0.02em; }
+
+.tag.pts { background: var(--teal-soft); color: var(--teal); }
+
+.tag.cash { background: var(--surface2); color: var(--ink2); border: 1px solid var(--line); }
+
+.tag.par { background: var(--amber-bg); color: var(--amber); }
+
+.tag.family { background: none; border: 1px solid var(--gold); color: var(--gold); }
+
+.tag.unc { background: var(--red-bg); color: var(--red); }
+
+.tag.src { background: none; border: 1px solid var(--line); color: var(--ink3); }
+
+.meta { margin-top: 8px; font-size: 13px; color: var(--ink2); display: flex; flex-direction: column; gap: 3px; }
+
+.meta .conf { font-family: "IBM Plex Mono", monospace; font-size: 12.5px; color: var(--ink); word-break: break-all; }
+
+.meta .conf .k { color: var(--ink3); font-family: "Zen Kaku Gothic New", sans-serif; font-size: 11px; margin-right: 6px; }
+
+.price { font-weight: 900; color: var(--ink); font-size: 14px; }
+
+.price .per { font-weight: 500; color: var(--ink3); font-size: 11.5px; }
+
+.cxl { margin-top: 9px; font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+
+.cxl .k { color: var(--ink3); font-weight: 700; }
+
+.cxl .d { font-weight: 700; }
+
+.cxl .badge { font-weight: 900; border-radius: 6px; padding: 2px 8px; font-size: 11.5px; background: var(--surface2); color: var(--ink2); }
+
+.cxl .badge.soon { background: var(--amber-bg); color: var(--amber); }
+
+.cxl .badge.hot { background: var(--red-bg); color: var(--red); }
+
+.note { font-size: 12px; color: var(--ink2); margin-top: 6px; }
+
+@media (max-width: 520px) {
+  .card { padding: 12px; }
+  .datebox { width: 58px; padding-right: 9px; }
+  .datebox .dy { font-size: 25px; }
+  .datebox .dy2 { font-size: 15px; }
+  .main h3 { font-size: 15.5px; }
+}
+
+footer { margin-top: 44px; border-top: 1px solid var(--line); padding-top: 16px; font-size: 12px; color: var(--ink3); }
+
+footer p { margin: 4px 0px; }
+
+@media print {
+  .controls { display: none; }
+  .hero img { height: 170px; }
+  body { background: rgb(255, 255, 255); }
+  .card, .stat, .alerts { box-shadow: none; }
+}</style>
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <link rel="icon" href="data:,">
+    <title>ホテル予約一覧</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com/">
+    <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin="">
+    
+    
+  </head>
+  <body>
     <div class="wrap">
       <header class="hero">
         <img src="https://xmxp6xafz0833xq.cf.metaaiusercontent.com/assets/dubai.jpg" alt="夜のドバイ、ブルジュ・ハリファとダウンタウンのスカイライン">
@@ -62,4 +280,206 @@
       </footer>
     </div>
 
-    
+    <script>
+      var WD = ["日","月","火","水","木","金","土"];
+      function pd(s){ var p=s.split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
+      function fmt(s){ var d=pd(s); return (d.getMonth()+1)+"/"+d.getDate()+"（"+WD[d.getDay()]+"）"; }
+      function fmtFull(s){ var d=pd(s); return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日（"+WD[d.getDay()]+"）"; }
+      function daysUntil(s){ var t=new Date(); t.setHours(0,0,0,0); return Math.round((pd(s)-t)/86400000); }
+
+      /* pay: {t:'pts'|'cash', label:'表示文字列', pts:数値(ポイント泊のみ)} */
+      var TRIPS = [
+        { id:"yearend", title:"年末年始 ― シンガポール→ドバイ→アブダビ", range:"2026年12月26日〜2027年1月2日", img:"assets/dubai.jpg", alt:"夜のドバイ、ブルジュ・ハリファ", items:[
+          { ci:"2026-12-26", co:"2026-12-27", hotel:"JWマリオット・シンガポール・サウスビーチ", city:"シンガポール", conf:"79376526", pay:{t:"pts", pts:53000, label:"53,000 pts"}, cxl:"2026-12-24" },
+          { ci:"2026-12-27", co:"2026-12-28", hotel:"フレイザーズハウス シンガポール（ラグジュアリーコレクション）", city:"シンガポール", conf:"79379825", pay:{t:"pts", pts:53000, label:"53,000 pts"}, cxl:"2026-12-25" },
+          { ci:"2026-12-27", co:"2026-12-28", hotel:"JWマリオット・ジョホールバル", city:"マレーシア", conf:"71910585", pay:{t:"cash", label:"約¥26,200（総額）"}, room:"デラックスキング", cxl:"2026-12-22", parallel:true },
+          { ci:"2026-12-30", co:"2026-12-31", hotel:"シェラトン・グランド・ドバイ", city:"ドバイ", conf:"79492144", pay:{t:"pts", pts:37000, label:"37,000 pts ＋ 約¥840"}, cxl:"2026-12-29", parallel:true },
+          { ci:"2026-12-30", co:"2027-01-01", hotel:"ザ・ヘリテージ・ホテル・ダウンタウン・ドバイ", city:"ドバイ", conf:"77033413", pay:{t:"cash", label:"約¥152,500（2泊総額）"}, room:"デラックスキング・シティビュー", cxl:"2026-12-29", note:"大晦日のカウントダウン泊の本命" },
+          { ci:"2026-12-31", co:"2027-01-01", hotel:"ザ・ヘリテージ・ホテル・ダウンタウン・ドバイ", city:"ドバイ", conf:"93391502", pay:{t:"pts", pts:73000, label:"73,000 pts ＋ 約¥630"}, cxl:"2026-12-29", parallel:true, note:"12/31の夜が現金予約と重なる並行予約" },
+          { ci:"2027-01-01", co:"2027-01-02", hotel:"ザ・リッツ・カールトン・アブダビ・グランドカナル", city:"アブダビ", conf:"92785219", pay:{t:"pts", pts:56000, label:"56,000 pts"}, cxl:"2026-12-30" },
+          { ci:"2027-01-01", co:"2027-01-02", hotel:"アル・マハ・デザートリゾート", city:"ドバイ", conf:"79034143", pay:null, note:"メールのみで確認。確定状況は未確認", unconf:true }
+        ]},
+        { id:"khaolak", title:"カオラック＆プーケット", range:"2027年2月23日〜27日 ― タイ", img:"assets/khaolak.webp", alt:"カオラックの海岸に沈む夕日", items:[
+          { ci:"2027-02-23", co:"2027-02-24", hotel:"JWマリオット・カオラック", city:"タイ・カオラック", conf:"84358223", pay:{t:"pts", pts:24000, label:"24,000 pts ＋ 約¥10,600"}, cxl:"2027-02-09" },
+          { ci:"2027-02-24", co:"2027-02-25", hotel:"JWマリオット・カオラック", city:"タイ・カオラック", conf:"96986885", pay:{t:"pts", pts:24000, label:"24,000 pts ＋ 約¥10,600"}, cxl:"2026-12-26", note:"無料キャンセルは60日前まで ― 期限が年末に来ます" },
+          { ci:"2027-02-25", co:"2027-02-26", hotel:"JWマリオット・カオラック", city:"タイ・カオラック", conf:"84953789", pay:{t:"pts", pts:26000, label:"26,000 pts ＋ 約¥10,600"}, cxl:"2027-02-11" },
+          { ci:"2027-02-26", co:"2027-02-27", hotel:"JWマリオット・カオラック", city:"タイ・カオラック", conf:"94149962", pay:{t:"pts", pts:26500, label:"26,500 pts ＋ 約¥10,600"}, room:"デラックス・ラグーンプールビュー", cxl:"2027-02-12", parallel:true, note:"無料キャンセルは14日前まで" },
+          { ci:"2027-02-26", co:"2027-02-27", hotel:"フォーポイント・プーケット・パトンビーチ", city:"タイ・プーケット", conf:"86564736", pay:{t:"cash", label:"6,765.90 THB（約¥31,000）"}, room:"1キング", cxl:"2027-02-19", cxlTime:"23:59", note:"マリオット公式予約（ご主人名義）。2026-12-03に取り直し済み（旧予約 76493990・7,329.73 THB はキャンセル）。取り直しで約¥2,700安くなりました" }
+        ]},
+        { id:"vietnam", title:"サイゴン→フーコック→ソウル", range:"2027年3月25日〜31日", img:"assets/phuquoc.jpg", alt:"フーコック島の白砂のビーチとターコイズの海", items:[
+          { ci:"2027-03-25", co:"2027-03-26", hotel:"JWマリオット・サイゴン", city:"ベトナム・ホーチミン", conf:"76301007", pay:{t:"pts", pts:30400, label:"30,400 pts（PointSavers）"}, cxl:"2027-03-23", parallel:true, note:"同夜にホテル・ニッコー・サイゴンと並行予約" },
+          { ci:"2027-03-25", co:"2027-03-26", hotel:"ホテル・ニッコー・サイゴン（One Harmony）", city:"ベトナム・ホーチミン", conf:"53544SG035438", pay:{t:"pts", label:"17,000 pts（One Harmony・ステイアワード）"}, room:"ニッコークラブ・デラックスキング、クラブラウンジアクセス付き", guest:"FUKUDOME YUUKI 名義", parallel:true, note:"キャンセル時は前日から全ポイント没収、2日前までは失効していないポイントのみ返却" },
+          { ci:"2027-03-26", co:"2027-03-27", hotel:"インターコンチネンタル・フーコック（IHG）", city:"ベトナム・フーコック", conf:"27404371", pay:{t:"pts", pts:27000, label:"27,000 pts"}, room:"1キング・クラシック", cxl:"2027-03-23", cxlTime:"16:00" },
+          { ci:"2027-03-27", co:"2027-03-28", hotel:"リージェント・フーコック（IHG）", city:"ベトナム・フーコック", conf:"47211298", pay:{t:"pts", pts:65000, label:"65,000 pts"}, room:"リゾートビュー・スイート", cxl:"2027-03-24", cxlTime:"18:00" },
+          { ci:"2027-03-28", co:"2027-03-29", hotel:"リージェント・フーコック（IHG）", city:"ベトナム・フーコック", conf:"64062352", pay:{t:"pts", pts:65000, label:"65,000 pts"}, room:"リゾートビュー・スイート", cxl:"2027-03-25", cxlTime:"18:00" },
+          { ci:"2027-03-30", co:"2027-03-31", hotel:"レスケープ・ソウル", city:"韓国・ソウル", conf:"72717953", pay:{t:"cash", label:"約¥33,000（総額）"}, room:"クラシックキング・シティビュー", cxl:"2027-03-29" }
+        ]},
+        { id:"paris", title:"パリ", range:"2027年4月29日〜5月4日", img:"assets/paris.jpg", alt:"パリの石畳の通りの先に見えるエッフェル塔", items:[
+          { ci:"2027-04-29", co:"2027-04-30", hotel:"ル・メリディアン・パリ・アルク・ド・トリオンフ", city:"パリ", conf:"87112966", pay:{t:"pts", pts:47000, label:"47,000 pts ＋ 約¥3,100"}, cxl:"2027-04-28" },
+          { ci:"2027-04-30", co:"2027-05-01", hotel:"ル・メリディアン・パリ・アルク・ド・トリオンフ", city:"パリ", conf:"87126235", pay:{t:"pts", pts:44000, label:"44,000 pts ＋ 約¥3,100"}, cxl:"2027-04-29" },
+          { ci:"2027-04-30", co:"2027-05-02", hotel:"インターコンチネンタル・パリ・ル・グラン（IHG）", city:"パリ", conf:"", pay:null, note:"IHGアプリで確認。予約番号は未取得", unconf:true },
+          { ci:"2027-05-01", co:"2027-05-03", hotel:"インターコンチネンタル・パリ・ル・グラン（IHG）", city:"パリ", conf:"", pay:null, note:"IHGアプリで確認。予約番号は未取得。上の予約と5/1が重なります", unconf:true, parallel:true },
+          { ci:"2027-05-03", co:"2027-05-04", hotel:"パリ・マリオット・リヴ・ゴーシュ", city:"パリ", conf:"74105919", pay:{t:"pts", pts:24000, label:"24,000 pts ＋ 約¥28,100"}, room:"デラックスキング", cxl:"2027-05-01", parallel:true, note:"同夜にオペラ・アンバサダーと並行予約" },
+          { ci:"2027-05-03", co:"2027-05-04", hotel:"パリ・マリオット・オペラ・アンバサダー", city:"パリ", conf:"83204005", pay:{t:"pts", pts:21000, label:"Amex無料宿泊特典 ＋ 21,000 pts ＋ 約¥3,100"}, cxl:"2027-05-01", parallel:true, note:"リヴ・ゴーシュと同夜の並行予約（2026-12-01のメールで確認した新規予約）" }
+        ]},
+        { id:"sydney", title:"オーストラリア ― シドニー", range:"2027年7月15日〜19日（7/17 シドニー→ブリスベン便の旅程）", img:"assets/sydney.jpg", alt:"シドニー・ハーバーとオペラハウス", items:[
+          { ci:"2027-07-15", co:"2027-07-16", hotel:"シェラトン・グランド・シドニー・ハイドパーク", city:"シドニー", conf:"92499830", pay:{t:"cash", label:"約¥41,600"}, room:"シティサイド・キング", cxl:"2027-07-14", parallel:true, note:"7/15の夜は4件の並行予約があります" },
+          { ci:"2027-07-15", co:"2027-07-16", hotel:"Wシドニー", city:"シドニー", conf:"74110417", pay:{t:"pts", pts:57000, label:"57,000 pts"}, room:"2ダブル・シティビュー", cxl:"2027-07-13", parallel:true },
+          { ci:"2027-07-15", co:"2027-07-16", hotel:"Wブリスベン", city:"ブリスベン", conf:"74467873 ／ HoteLux O0811108620", src:"HoteLux", pay:{t:"cash", label:"約¥40,700（現地払い）"}, room:"スタンダードキング・パーシャルリバービュー、朝食付き", cxl:"2027-07-14", cxlTime:"23:00", parallel:true },
+          { ci:"2027-07-15", co:"2027-07-16", hotel:"ザ・タスマン・ホバート（ラグジュアリーコレクション）", city:"ホバート", conf:"87869857 ／ HoteLux O0811108610", src:"HoteLux", pay:{t:"cash", label:"約¥36,600（現地払い）"}, room:"デコキング、朝食付き", cxl:"2027-07-14", cxlTime:"23:00", parallel:true },
+          { ci:"2027-07-16", co:"2027-07-17", hotel:"シドニー・ハーバー・マリオット", city:"シドニー", conf:"92418525", pay:{t:"cash", label:"約¥44,500"}, room:"キング", cxl:"2027-07-15", parallel:true, note:"同じホテル・同じ夜に現金とポイントの2件" },
+          { ci:"2027-07-16", co:"2027-07-17", hotel:"シドニー・ハーバー・マリオット", city:"シドニー", conf:"74122938", pay:{t:"pts", pts:43000, label:"43,000 pts"}, room:"キング", cxl:"2027-07-14", parallel:true },
+          { ci:"2027-07-16", co:"2027-07-17", hotel:"Wシドニー", city:"シドニー", conf:"HoteLux O0811108683", src:"HoteLux", pay:null, parallel:true, note:"2026-11-29のメールで確認した新規予約。料金は未取得。シドニー・ハーバー・マリオットの2件と並行" },
+          { ci:"2027-07-17", co:"2027-07-18", hotel:"ピア・ワン・シドニー・ハーバー", city:"シドニー", conf:"92501810", pay:{t:"pts", pts:49000, label:"49,000 pts"}, room:"キング・ブリッジビュー", cxl:"2027-07-15", parallel:true },
+          { ci:"2027-07-17", co:"2027-07-19", hotel:"インターコンチネンタル・シドニー", city:"シドニー", conf:"88285230", pay:{t:"pts", pts:104000, label:"104,000 pts"}, room:"1キング・クラシック", guest:"FUKUDOME YUUKI 名義", parallel:true, note:"7月17日はホテルのバイアウトで宿泊不可（代替宿泊の提案あり・未解決）。7/17→18はピアワン、7/18→19はWシドニーと並行予約" },
+          { ci:"2027-07-18", co:"2027-07-19", hotel:"Wシドニー", city:"シドニー", conf:"81816307 ／ HoteLux O0811108600", src:"HoteLux", pay:{t:"cash", label:"約¥38,700（現地払い）"}, room:"スタンダードキング・シティビュー、朝食付き", cxl:"2027-07-17", cxlTime:"23:00", parallel:true }
+        ]},
+        { id:"bali", title:"バリ", range:"2027年8月11日〜14日 ― ヌサドゥア", img:"assets/bali.jpg", alt:"バリの棚田（ライステラス）", items:[
+          { ci:"2027-08-11", co:"2027-08-12", hotel:"ザ・リッツ・カールトン・バリ", city:"バリ・ヌサドゥア", conf:"76698253 ／ HoteLux O0811108552", src:"HoteLux", pay:{t:"cash", label:"約¥61,000（現地払い）"}, room:"サワンガン・ジュニアスイート、朝食付き", cxl:"2027-08-08", cxlTime:"23:00" },
+          { ci:"2027-08-12", co:"2027-08-13", hotel:"ザ・リッツ・カールトン・バリ", city:"バリ・ヌサドゥア", conf:"76693253 ／ HoteLux O0811108551", src:"HoteLux", pay:{t:"cash", label:"約¥61,000（現地払い）"}, room:"サワンガン・ジュニアスイート、朝食付き", cxl:"2027-08-09", cxlTime:"23:00" },
+          { ci:"2027-08-13", co:"2027-08-14", hotel:"ザ・リッツ・カールトン・バリ", city:"バリ・ヌサドゥア", conf:"76684512 ／ HoteLux O0811108550", src:"HoteLux", pay:{t:"cash", label:"約¥61,000（現地払い）"}, room:"サワンガン・ジュニアスイート、朝食付き", cxl:"2027-08-10", cxlTime:"23:00", parallel:true, note:"8/13の夜はラグーナと並行予約" },
+          { ci:"2027-08-13", co:"2027-08-14", hotel:"ザ・ラグーナ・バリ（ラグジュアリーコレクション）", city:"バリ・ヌサドゥア", conf:"91697520 ／ HoteLux O0811108563", src:"HoteLux", pay:{t:"cash", label:"約¥51,600（現地払い）"}, room:"ゲストルーム・キング・ガーデンビュー、朝食付き", cxl:"2027-07-30", cxlTime:"23:00", parallel:true }
+        ]},
+        { id:"munich", title:"ミュンヘン", range:"2027年9月19日〜21日（9/21 19:55 ミュンヘン→ミラノ便の旅程）", img:"assets/munich.jpg", alt:"ミュンヘンのマリエン広場と新市庁舎、フラウエン教会", items:[
+          { ci:"2027-09-19", co:"2027-09-20", hotel:"ザ・ウェスティン・グランド・ミュンヘン", city:"ドイツ・ミュンヘン", conf:"83174741", pay:{t:"pts", pts:52000, label:"52,000 pts"}, room:"デラックスルーム・1キング", cxl:"2027-09-18", note:"同夜のツイン予約（83170803）は取り直しに伴いキャンセル済み" },
+          { ci:"2027-09-20", co:"2027-09-21", hotel:"ザ・ウェスティン・グランド・ミュンヘン", city:"ドイツ・ミュンヘン", conf:"83172252", pay:{t:"pts", pts:52000, label:"52,000 pts"}, room:"デラックスルーム・1キング", cxl:"2027-09-19" }
+        ]},
+        { id:"domestic", title:"国内ショートステイ", range:"大阪 ― 2026年12月〜2027年1月", img:"assets/kobe.jpg", alt:"神戸港の夜景、ポートタワーとメリケンパーク", domestic:true, items:[
+          { ci:"2026-12-18", co:"2026-12-19", hotel:"リーガロイヤルホテル大阪 ヴィニェット コレクション", city:"大阪", conf:"HoteLux O0811108676", src:"HoteLux", pay:null, note:"11/26にキャンセル→取り直し後の現行予約。前予約（O0811108618・¥29,500／朝食付き／現地払い）は解約済み。新料金は未取得" },
+          { ci:"2027-01-10", co:"2027-01-11", hotel:"リーガロイヤルホテル大阪 ヴィニェット コレクション", city:"大阪", conf:"HoteLux O0811108677", src:"HoteLux", pay:null, note:"2026-11-26の新規予約。料金は未取得" }
+        ]},
+        { id:"okinawa", title:"沖縄 ― サンマリーナ", range:"2027年10月23日〜25日 ― 恩納村", img:"assets/okinawa.jpg", alt:"沖縄のエメラルドグリーンの海と白い砂浜", domestic:true, items:[
+          { ci:"2027-10-23", co:"2027-10-24", hotel:"シェラトン沖縄サンマリーナリゾート", city:"沖縄・恩納村", conf:"83125229", pay:{t:"cash", label:"¥30,000"} },
+          { ci:"2027-10-24", co:"2027-10-25", hotel:"シェラトン沖縄サンマリーナリゾート", city:"沖縄・恩納村", conf:"83129921", pay:{t:"cash", label:"¥26,400"}, note:"10/25の那覇→伊丹 NH770（ANA特典）とセットの旅程" }
+        ]},
+        { id:"parents-domestic", title:"ご両親分 ― 神戸・南紀白浜", range:"2026年12月〜2027年6月 ― 神戸ベイシェラトン／南紀白浜マリオット", img:"assets/kobe.jpg", alt:"神戸港の夜景、ポートタワーとメリケンパーク", domestic:true, parents:true, items:[
+          { ci:"2026-12-13", co:"2026-12-14", hotel:"神戸ベイシェラトン ホテル＆タワーズ", city:"神戸", conf:"83133306", pay:{t:"cash", label:"¥20,520"}, room:"デラックスツイン", note:"ご両親分の予約。2026-12-01に取り直し済み（旧予約 79559155 はキャンセル）" },
+          { ci:"2027-03-13", co:"2027-03-14", hotel:"神戸ベイシェラトン ホテル＆タワーズ", city:"神戸", conf:"83139316", pay:{t:"cash", label:"¥29,640"}, note:"ご両親分の予約。2026-12-01に取り直し済み（旧予約 79553666 はキャンセル）" },
+          { ci:"2027-03-14", co:"2027-03-15", hotel:"神戸ベイシェラトン ホテル＆タワーズ", city:"神戸", conf:"83141517", pay:{t:"cash", label:"¥20,520"}, note:"ご両親分の予約。2026-12-01に取り直し済み（旧予約 79556268 はキャンセル）" },
+          { ci:"2027-05-15", co:"2027-05-17", hotel:"神戸ベイシェラトン ホテル＆タワーズ", city:"神戸", conf:"", pay:null, room:"2泊", note:"ご両親分の予約。ご主人のメールボックスで確認した新規予約。予約番号は未確定（候補：79550877／79553666／79556268／79557503／79558126 のいずれか）", unconf:true },
+          { ci:"2027-06-12", co:"2027-06-14", hotel:"南紀白浜マリオットホテル", city:"和歌山・白浜", conf:"79560800 ／ 79561505", pay:null, room:"庭園側和洋室・2泊", note:"ご両親分の予約。ご主人のメールボックスで確認" }
+        ]},
+        { id:"parents", title:"ご両親のオーストラリア旅行 ― メルボルン", range:"2027年8月24日〜27日 ― 3連泊", img:"assets/melbourne.webp", alt:"ヤラ川越しのメルボルンのスカイライン", parents:true, items:[
+          { ci:"2027-08-24", co:"2027-08-25", hotel:"ホテル・インディゴ・メルボルン・オン・フリンダース（IHG）", city:"メルボルン", conf:"HoteLux O0811108681", src:"HoteLux", pay:null, guest:"YUUKI FUKUDOME 名義", note:"料金は未取得" },
+          { ci:"2027-08-25", co:"2027-08-26", hotel:"Wメルボルン", city:"メルボルン", conf:"HoteLux O0811108682", src:"HoteLux", pay:null, guest:"HITOMI YAMAGUCHI 名義", note:"料金は未取得" },
+          { ci:"2027-08-26", co:"2027-08-27", hotel:"Wメルボルン", city:"メルボルン", conf:"HoteLux O0811108680", src:"HoteLux", pay:null, guest:"HITOMI YAMAGUCHI 名義", note:"料金は未取得" }
+        ]}
+      ];
+
+      var allItems = [];
+      TRIPS.forEach(function(t){ t.items.forEach(function(it){ it.trip=t; allItems.push(it); }); });
+
+      /* ---- stats ---- */
+      function isIHG(hotel){
+        return hotel.indexOf("IHG") !== -1 || hotel.indexOf("インターコンチネンタル") !== -1 || hotel.indexOf("リージェント") !== -1 || hotel.indexOf("インディゴ") !== -1 || hotel.indexOf("ヴィニェット") !== -1;
+      }
+      var totalPts = 0, marriottPts = 0, ihgPts = 0, parCount = 0, uncCount = 0, totalNights = 0;
+      allItems.forEach(function(it){
+        if(it.pay && it.pay.pts){
+          totalPts += it.pay.pts;
+          if(isIHG(it.hotel)) ihgPts += it.pay.pts; else marriottPts += it.pay.pts;
+        }
+        if(it.parallel) parCount++;
+        if(it.unconf) uncCount++;
+        totalNights += Math.round((pd(it.co)-pd(it.ci))/86400000);
+      });
+      document.getElementById("stats").innerHTML =
+        '<div class="stat"><div class="n">'+allItems.length+'<small> 件</small></div><div class="t">予約の総数（並行・要確認を含む）</div></div>'+
+        '<div class="stat"><div class="n">'+totalNights+'<small> 泊</small></div><div class="t">宿泊数の合計</div></div>'+
+        '<div class="stat stat-pts"><div class="pts-row"><span class="brand">マリオット</span><span class="n">'+marriottPts.toLocaleString()+'<small> pts</small></span></div><div class="pts-row"><span class="brand">IHG</span><span class="n">'+ihgPts.toLocaleString()+'<small> pts</small></span></div><div class="t">ポイント泊の内訳（合計 '+totalPts.toLocaleString()+' pts）</div></div>'+
+        '<div class="stat"><div class="n">'+parCount+'<small> 件</small></div><div class="t">並行予約（要確認 '+uncCount+'件）</div></div>';
+
+      /* ---- next stay countdown ---- */
+      document.getElementById("nextCount").textContent = daysUntil("2026-12-13");
+
+      /* ---- alerts: nearest free-cancellation deadlines ---- */
+      var withCxl = allItems.filter(function(it){ return it.cxl; }).slice();
+      withCxl.sort(function(a,b){ return a.cxl < b.cxl ? -1 : 1; });
+      var alertHtml = "";
+      withCxl.slice(0,5).forEach(function(it){
+        var d = daysUntil(it.cxl);
+        var cls = d <= 30 ? "left hot" : (d <= 60 ? "left" : "left");
+        var left = d < 0 ? "期限切れ" : (d === 0 ? "今日まで" : "あと"+d+"日");
+        alertHtml += '<li><span class="d">'+fmt(it.cxl)+(it.cxlTime ? " "+it.cxlTime : "")+'</span><span>'+it.hotel+'（'+fmt(it.ci)+'泊）</span><span class="'+cls+'">'+left+'</span></li>';
+      });
+      document.getElementById("alertList").innerHTML = alertHtml;
+
+      /* ---- render ---- */
+      function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;"); }
+      function cardHtml(it){
+        var ci = pd(it.ci), co = pd(it.co);
+        var nights = Math.round((co-ci)/86400000);
+        var tags = "";
+        if(it.pay) tags += '<span class="tag '+(it.pay.t==="pts"?"pts":"cash")+'">'+(it.pay.t==="pts"?"ポイント泊":"現金泊")+'</span>';
+        if(it.trip && it.trip.parents) tags += '<span class="tag family">ご両親分</span>';
+        if(it.src) tags += '<span class="tag src">'+esc(it.src)+'</span>';
+        if(it.parallel) tags += '<span class="tag par">並行予約</span>';
+        if(it.unconf) tags += '<span class="tag unc">要確認</span>';
+        var meta = "";
+        if(it.pay) meta += '<div><span class="price">'+esc(it.pay.label)+'</span></div>';
+        if(it.room) meta += '<div>'+esc(it.room)+'</div>';
+        if(it.guest) meta += '<div>'+esc(it.guest)+'</div>';
+        if(it.conf) meta += '<div class="conf"><span class="k">予約番号</span>'+esc(it.conf)+'</div>';
+        var cxl = "";
+        if(it.cxl){
+          var d = daysUntil(it.cxl);
+          var badge, bcls = "badge";
+          if(d < 0) { badge = "期限切れ"; bcls += " hot"; }
+          else if(d === 0) { badge = "今日まで"; bcls += " hot"; }
+          else { badge = "あと"+d+"日"; if(d <= 45) bcls += " hot"; else if(d <= 90) bcls += " soon"; }
+          cxl = '<div class="cxl"><span class="k">無料キャンセル</span><span class="d">'+fmtFull(it.cxl)+(it.cxlTime ? " "+it.cxlTime+"まで" : "まで")+'</span><span class="'+bcls+'">'+badge+'</span></div>';
+        }
+        var note = it.note ? '<p class="note">'+esc(it.note)+'</p>' : "";
+        return '<article class="card'+(it.parallel?" parallel":"")+(it.unconf?" unconf":"")+'" data-search="'+esc((it.hotel+" "+it.city+" "+(it.conf||"")).toLowerCase())+'">'+
+          '<div class="datebox"><span class="mo">'+(ci.getMonth()+1)+'月</span><span class="dy">'+ci.getDate()+'</span><span class="wd">'+WD[ci.getDay()]+'曜</span>'+
+          '<span class="arr">↓</span><span class="dy2">'+(co.getMonth()+1)+'/'+co.getDate()+'</span><span class="wd">'+WD[co.getDay()]+'曜</span>'+
+          '<span class="nights">'+nights+'泊</span></div>'+
+          '<div class="main"><h3>'+esc(it.hotel)+'<span class="city">'+esc(it.city)+'</span></h3>'+
+          (tags ? '<div class="tags">'+tags+'</div>' : '')+
+          (meta ? '<div class="meta">'+meta+'</div>' : '')+ cxl + note +
+          '</div></article>';
+      }
+
+      var listEl = document.getElementById("list");
+      var html = "";
+      TRIPS.forEach(function(t){
+        html += '<section class="trip" data-trip="'+t.id+'"><div class="trip-head">'+
+          '<img src="'+t.img+'" alt="'+esc(t.alt)+'" loading="lazy" />'+
+          '<div><h2>'+esc(t.title)+'</h2><div class="range">'+esc(t.range)+'</div></div>'+
+          '<span class="cnt">'+t.items.length+'件</span></div>'+
+          '<div class="cards">'+ t.items.map(cardHtml).join("") +'</div></section>';
+      });
+      listEl.innerHTML = html;
+
+      /* ---- filtering ---- */
+      var curPlace = "";
+      function matchFilter(it){
+        if(!curPlace) return true;
+        return (it.hotel+" "+it.city).indexOf(curPlace) !== -1;
+      }
+      function apply(){
+        var q = document.getElementById("q").value.trim().toLowerCase();
+        var anyVisible = false;
+        var sections = listEl.querySelectorAll("section.trip");
+        sections.forEach(function(sec, si){
+          var cards = sec.querySelectorAll(".card");
+          var vis = 0;
+          cards.forEach(function(card, ci2){
+            var it = TRIPS[si].items[ci2];
+            var ok = matchFilter(it) && (!q || card.getAttribute("data-search").indexOf(q) !== -1);
+            card.style.display = ok ? "" : "none";
+            if(ok) vis++;
+          });
+          sec.style.display = vis ? "" : "none";
+          if(vis) anyVisible = true;
+        });
+        document.getElementById("noresult").style.display = anyVisible ? "none" : "block";
+      }
+      document.getElementById("q").addEventListener("input", apply);
+      document.getElementById("chips").addEventListener("click", function(e){
+        var b = e.target.closest(".chip"); if(!b) return;
+        curPlace = b.getAttribute("data-place") || "";
+        this.querySelectorAll(".chip").forEach(function(c){ c.setAttribute("aria-pressed", c===b ? "true" : "false"); });
+        apply();
+      });
+    </script></body></html>
